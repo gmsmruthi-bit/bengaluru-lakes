@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where Bengaluru's lakes went</title>
+<meta name="claude:search" content="A scrolling map story about lakes in Bengaluru between 1989 and 2025, built from Landsat satellite water frequency. As the reader scrolls, lake beds dry from their edges into sand, some refill, and buildings rise where water was lost. Deep blue, white and sand colours, with findings, methods and data sources below. A geospatial portfolio project and scrollytelling piece.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--navy:#0a2540;--deep:#061a2e;--blue:#4fb3ff;--white:#f6f3ec;--sand:#e2cb9b;--sand2:#b8955a;--sandbg:#efe1c1;--ink:#0a2540}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--navy);color:var(--white);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Manrope,Inter,sans-serif;font-weight:800;line-height:1.05;margin:0 0 .5em;color:var(--white)}
+a{color:var(--blue)}a:focus-visible,button:focus-visible{outline:2px solid var(--sand);outline-offset:3px}
+.band{padding-block:clamp(40px,6vw,88px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.nav{position:fixed;inset:0 0 auto;z-index:20;display:flex;gap:18px;align-items:center;justify-content:space-between;padding:12px max(5vw,16px);background:linear-gradient(#061a2ef0,#061a2e00)}
+.nav b{font-family:Manrope,sans-serif;font-weight:800;color:var(--white)}
+.nav b span{color:var(--sand);font-weight:600}
+.nav nav{display:flex;gap:16px;flex-wrap:wrap}
+.nav nav a{color:var(--white);text-decoration:none;font-size:15px;opacity:.85}
+.nav nav a:hover{opacity:1;color:var(--sand)}
+@media(max-width:620px){.nav nav a:not(.k){display:none}}
+</style>
+<header class="nav">
+  <b>Smruthi <span>· geospatial portfolio</span></b>
+  <nav><a href="#story" class="k">Story</a><a href="#findings">Findings</a><a href="#limits">Limits</a><a href="#method">Method</a><a href="https://github.com/gmsmruthi-bit/bengaluru-lakes" class="k">Code</a></nav>
+</header>
+
+<style>
+#story{position:relative}
+.stage{position:sticky;top:0;height:100svh;overflow:hidden;background:radial-gradient(120% 90% at 60% 40%,#0f3557,#061a2e 75%)}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;right:max(5vw,16px);bottom:28px;text-align:right;pointer-events:none;background:#061a2ecc;padding:10px 14px;border-radius:10px}
+.hud span{display:block;color:var(--sand);font:700 15px Manrope,sans-serif}
+.hud b{display:block;font:800 clamp(34px,5vw,56px)/1 Manrope,sans-serif;color:var(--white)}
+.hud i{font-style:normal;color:var(--sand);font-size:14px}
+#load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--sand);margin:0}
+.steps{position:relative;z-index:2;margin-top:-100svh}
+.step{min-height:100svh;display:flex;align-items:center;padding:90px max(5vw,16px) 40px;pointer-events:none}
+.card{pointer-events:auto;max-width:400px;background:#061a2ee6;border:1px solid #e2cb9b33;border-radius:14px;padding:22px 24px}
+.card h2{font-size:clamp(24px,3vw,32px)}
+.card p{margin:.4em 0 0;color:#e9e4d8}
+.card em{font-style:normal;color:var(--sand);font-weight:600}
+.hero .card{max-width:560px;background:#061a2ef2}
+.hero h1{font-size:clamp(32px,4.6vw,50px)}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin-top:18px}
+.figs b{display:block;font:800 clamp(26px,3.2vw,34px)/1 Manrope,sans-serif;color:var(--blue)}
+.figs b.s{color:var(--sand)}
+.figs span{font-size:14px;color:#d9d2c2;line-height:1.35;display:block;margin-top:4px}
+.key{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px;font-size:14px}
+.key span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.hint{font-size:14px;color:var(--sand);margin-top:14px}
+@media(max-width:800px){.step{align-items:flex-end;padding-bottom:24px}.hud{top:60px;bottom:auto;background:none;padding:0}.card{max-width:none;width:100%}.hero .card{padding:18px}}
+</style>
+<section id="story">
+  <div class="stage" aria-label="Animated map of lake beds in Bengaluru">
+    <canvas id="map"></canvas>
+    <div class="hud"><span id="per">1989–98</span><b id="ha">3,412 ha</b><i id="hudl">of lake bed</i></div>
+    <p id="load">Loading lake pixels…</p>
+  </div>
+  <div class="steps">
+    <article class="step hero"><div class="card">
+      <h1>Bengaluru lost 45% of its lake beds in two decades, and only part has come back</h1>
+      <p>Every blue pixel on this map is 30&nbsp;m of ground that Landsat saw holding water in at least one in five clear passes. Scroll to watch 36 years of it.</p>
+      <div class="figs">
+        <div><b>−22%</b><span>lake bed, 1989–98 to 2019–25 (3,412 → 2,677 ha)</span></div>
+        <div><b class="s">42</b><span>water bodies of 2 ha or more gone</span></div>
+        <div><b>62%</b><span>of lost water is now vegetation</span></div>
+        <div><b class="s">236 ha</b><span>of former lake bed now built up</span></div>
+      </div>
+      <p class="hint">Scroll ↓</p>
+    </div></article>
+    <article class="step"><div class="card">
+      <h2>1989–98: the reference</h2>
+      <p>About 3,400 ha of lake bed across Greater Bengaluru, from 47 Landsat scenes. Many of the city's tanks are linked in chains along valleys, each spilling into the next.</p>
+      <div class="key"><span style="--c:#4fb3ff">Water</span><span style="--c:#c4a368">Dry lake bed</span></div>
+    </div></article>
+    <article class="step"><div class="card">
+      <h2>1999–2004: the edges go first</h2>
+      <p>Lake bed falls to 3,073 ha. On the map, water retreats from the shallow margins, where encroachment and silting usually begin.</p>
+    </div></article>
+    <article class="step"><div class="card">
+      <h2>2005–12: the low point</h2>
+      <p>Only <em>1,885 ha</em>, 45% less than 1989–98. Drought doesn't explain it: this period includes 2005, the wettest year in the 1990–2025 rainfall series (CHIRPS).</p>
+    </div></article>
+    <article class="step"><div class="card">
+      <h2>2013–18: barely moving</h2>
+      <p>2,006 ha. The beds that dried in the 2000s stay dry.</p>
+    </div></article>
+    <article class="step"><div class="card">
+      <h2>2019–25: partly refilled</h2>
+      <p>2,677 ha. Wetter years from 2020 refilled many beds from the middle outwards, but the total is still <em>22% below</em> 1989–98, and 42 water bodies did not come back at all.</p>
+    </div></article>
+    <article class="step"><div class="card">
+      <h2>What stands where the water was</h2>
+      <p>Of 1,350 ha of lake bed lost outside Hoskote, Dynamic World land cover now shows <em>843 ha of vegetation</em> (weed-choked water or grassed and farmed beds), 248 ha it still calls water, <em>236 ha built up</em> (the buildings rising here) and 24 ha bare.</p>
+      <div class="key"><span style="--c:#8aa876">Vegetation</span><span style="--c:#ece5d6">Built up</span><span style="--c:#d6be8c">Bare</span><span style="--c:#7aa0c4">Water by other source</span></div>
+    </div></article>
+  </div>
+</section>
+
+<style>
+.sandb{background:var(--sandbg);color:var(--ink)}
+.sandb h2,.sandb h3{color:var(--ink)}
+.sandb h2{font-size:clamp(30px,4vw,46px);max-width:24ch}
+.lede{max-width:66ch;font-size:17px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:clamp(24px,4vw,48px);margin-top:36px}
+.grid3 h3{font-size:20px;margin-bottom:14px}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;align-items:center;font-size:14.5px}
+.bar i{display:block;height:26px;border-radius:5px;background:var(--navy);position:relative}
+.bar i.hl{background:#1d7fd0}.bar i.sd{background:var(--sand2)}
+.bar i span{font-style:normal;position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);white-space:nowrap;font-weight:600}
+.bar .t{display:flex;padding-right:5.5em}
+.note{font-size:14px;color:#3b4a5c;margin-top:12px}
+.stat{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:30px;padding-top:22px;border-top:2px solid #0a254022}
+.stat div b{display:block;font:800 30px/1 Manrope,sans-serif}
+.stat div span{font-size:14px}
+</style>
+<section class="band sandb" id="findings"><div class="wrap">
+  <h2>Small lakes vanished; big lakes shrank</h2>
+  <p class="lede">I traced 262 water bodies of 2 ha or more, comparing how much of each held water in 1989–2004 with 2019–25. Lakes under 25 ha were about five times as likely to disappear completely as larger ones. None of the four biggest was lost, but three of them shrank.</p>
+  <div class="grid3">
+    <div>
+      <h3>Lake bed by period (ha)</h3>
+      <div class="bars" id="b1"></div>
+      <p class="note">Pixels that were water in ≥20% of clear Landsat looks, October to May.</p>
+    </div>
+    <div>
+      <h3>Share of lakes lost, by original size</h3>
+      <div class="bars" id="b2"></div>
+      <p class="note">Lakes lost / all lakes in that size class (1989–2004 area).</p>
+    </div>
+    <div>
+      <h3>What replaced lost water (ha)</h3>
+      <div class="bars" id="b3"></div>
+      <p class="note">Excludes Hoskote, a rain-fed reservoir that fills and empties with the monsoon.</p>
+    </div>
+  </div>
+  <div class="stat">
+    <div><b>137</b><span>stable</span></div>
+    <div><b>61</b><span>shrunk (&lt;70% of earlier area)</span></div>
+    <div><b>42</b><span>lost (&lt;10%)</span></div>
+    <div><b>22</b><span>new since 2004</span></div>
+  </div>
+</div></section>
+
+<style>
+#limits h2{font-size:clamp(28px,3.6vw,40px)}
+.lims{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:22px;margin-top:24px}
+.lims div{border-top:2px solid var(--sand);padding-top:14px}
+.lims h3{font-size:18px;color:var(--sand)}
+.lims p{margin:0;color:#e3ddd0;font-size:15.5px}
+</style>
+<section class="band" id="limits"><div class="wrap">
+  <h2>What the satellites can't see</h2>
+  <div class="lims">
+    <div><h3>Losses before 1989</h3><p>Many of Bengaluru's best-known lost tanks were built over long before this record starts. These numbers are a floor, not the full history.</p></div>
+    <div><h3>Water under weeds</h3><p>Water hyacinth makes open water read as land. Bellandur and Varthur show as shrunk partly because they are choked, not drained. Separating the two is the next step.</p></div>
+    <div><h3>Rain-fed reservoirs</h3><p>Hoskote swings from about 820 ha to under 10 ha with the monsoon, so it's kept out of the city totals and shown separately.</p></div>
+    <div><h3>Accuracy still to test</h3><p>An accuracy check against about 300 hand-labelled points is in progress. Lake names on the map are placed by location and still being matched to OpenStreetMap.</p></div>
+  </div>
+</div></section>
+
+<style>
+#method{background:var(--deep)}
+#method h2{font-size:clamp(28px,3.6vw,40px)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:clamp(24px,4vw,56px);margin-top:20px}
+.flow{list-style:none;padding:0;margin:0;display:grid;gap:14px;counter-reset:s}
+.flow li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start;color:#e3ddd0;font-size:15.5px}
+.flow li::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--blue);color:var(--deep);font:800 14px Manrope,sans-serif}
+.flow b{color:var(--white)}
+.src{display:grid;gap:10px;font-size:15px}
+.src div{display:grid;grid-template-columns:9em minmax(0,1fr);gap:12px;border-bottom:1px solid #e2cb9b26;padding-bottom:10px}
+.src b{color:var(--sand);font-weight:600}
+.src span{color:#e3ddd0}
+</style>
+<section class="band" id="method"><div class="wrap">
+  <h2>How it was made</h2>
+  <div class="cols">
+    <ol class="flow">
+      <li><div><b>561 Landsat scenes, 1989–2025.</b> Landsat 5, 7, 8 and 9 surface reflectance, October to May, clouds and shadows masked. Landsat 7's striped years are kept, since the gaps simply count as no look.</div></li>
+      <li><div><b>Water index on every image.</b> MNDWI (green vs shortwave infrared) above 0 counts as water, using one fixed threshold so periods compare fairly.</div></li>
+      <li><div><b>Water frequency per period.</b> For each pixel, the share of clear looks that were water. 20% or more counts as lake bed. Slopes above 8° (from SRTM) and specks under 5 pixels are removed.</div></li>
+      <li><div><b>Lake status.</b> Each water body's 2019–25 area is compared with its larger 1989–98 or 1999–2004 area: under 10% is lost, under 70% is shrunk.</div></li>
+      <li><div><b>What replaced it.</b> The most frequent Dynamic World land-cover class, October 2023 to May 2025, on every lost pixel.</div></li>
+    </ol>
+    <div class="src">
+      <div><b>Water</b><span>USGS Landsat Collection 2 Level-2; Sentinel-2 SR with Cloud Score+ (yearly checks 2019–25)</span></div>
+      <div><b>Terrain</b><span>SRTM 1 arc-second DEM</span></div>
+      <div><b>Land cover</b><span>Google Dynamic World V1</span></div>
+      <div><b>Rainfall</b><span>CHIRPS daily, 1990–2025</span></div>
+      <div><b>Cross-check</b><span>JRC Global Surface Water 1.4</span></div>
+      <div><b>Tools</b><span>Google Earth Engine (JavaScript), Python (rasterio, geopandas), this page in plain HTML and canvas</span></div>
+      <div><b>Coming next</b><span>Weed cover in each lake from Sentinel-2, accuracy assessment, broken tank cascades traced from SRTM drainage</span></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+footer{background:var(--deep);border-top:1px solid #e2cb9b26;padding:28px max(5vw,16px);display:flex;flex-wrap:wrap;gap:10px 30px;justify-content:space-between;font-size:15px;color:#d9d2c2}
+footer b{color:var(--white);font-family:Manrope,sans-serif}
+</style>
+<footer>
+  <div><b>Smruthi</b> · MSc Geospatial Data Science and GeoAI, University of Glasgow</div>
+  <div><a href="https://github.com/gmsmruthi-bit">github.com/gmsmruthi-bit</a></div>
+</footer>
+
+
+<style>
+@keyframes rise{from{opacity:0;transform:translateY(.55em)}}
+@keyframes cardin{from{opacity:0;transform:translateY(28px)}}
+@keyframes grow{from{width:0}}
+@keyframes pop{from{transform:scale(0)}60%{transform:scale(1.2)}}
+@keyframes wave{to{background-position:20px 0}}
+@keyframes bob{50%{transform:translateY(7px)}}
+@keyframes flip{from{opacity:0;transform:translateY(-.6em)}}
+.w{display:inline-block}
+.band h2::after{content:"";display:block;width:140px;height:10px;margin-top:16px;background:radial-gradient(circle at 10px -4px,transparent 7px,var(--wc,var(--sand)) 7.5px 9.5px,transparent 10px) 0 0/20px 10px repeat-x}
+.sandb h2::after{--wc:var(--navy)}
+.nav nav a{background:linear-gradient(var(--sand),var(--sand)) 0 100%/0 2px no-repeat;padding-bottom:2px;transition:background-size .3s,color .3s}
+.nav nav a:hover{background-size:100% 2px}
+.step .card{opacity:.6;transform:translateY(14px) scale(.985);transition:opacity .5s,transform .6s cubic-bezier(.2,.7,.2,1),border-color .5s,box-shadow .5s}
+.step.act .card{opacity:1;transform:none;border-color:#e2cb9b88;box-shadow:0 24px 70px #0009}
+.card em{background:linear-gradient(var(--sand),var(--sand)) 0 100%/0 2px no-repeat;transition:background-size .9s .45s}
+.act .card em{background-size:100% 2px}
+.hint{display:inline-block}
+.lims div{transition:transform .3s,border-color .3s}
+.lims div:hover{transform:translateY(-4px)}
+@media (prefers-reduced-motion:no-preference){
+.in .w,.act .w{animation:rise .75s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i)*50ms + 80ms)}
+.hero .card{animation:cardin .9s cubic-bezier(.2,.7,.2,1) both}
+.band h2::after{animation:wave 2.2s linear infinite}
+.hint{animation:bob 1.6s ease-in-out infinite}
+.bars.in .bar i{animation:grow 1.1s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i)*110ms + 150ms)}
+.in.lims div,.in .lims div{animation:rise .7s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i)*130ms)}
+.flow.in li{animation:rise .6s both;animation-delay:calc(var(--i)*120ms)}
+.flow.in li::before{animation:pop .55s both;animation-delay:calc(var(--i)*120ms + 150ms)}
+.src.in div{animation:rise .6s both;animation-delay:calc(var(--i)*70ms)}
+.key span{transition:opacity .4s}
+.act .key span{animation:rise .5s both;animation-delay:calc(var(--i)*90ms + 500ms)}
+.hud .flip{animation:flip .5s cubic-bezier(.2,.7,.2,1)}
+}
+</style>
+<script>
+{
+// ---------- findings bars ----------
+const fmt = n => n.toLocaleString('en-GB');
+const bars = (id, rows, max, unit) => {
+  document.getElementById(id).innerHTML = rows.map((r, k) =>
+    `<div class="bar" style="--i:${k}"><span>${r[0]}</span><div class="t"><i class="${r[2]||''}" style="width:${Math.max(1.5, r[1]/max*100)}%"><span>${unit(r[1])}</span></i></div></div>`).join('');
+};
+bars('b1', [['1989–98',3412],['1999–2004',3073],['2005–12',1885,'sd'],['2013–18',2006],['2019–25',2677,'hl']], 3412, v => fmt(v));
+bars('b2', [['Under 5 ha',18,'sd'],['5–10 ha',17,'sd'],['10–25 ha',22,'sd'],['25–100 ha',4],['Over 100 ha',0]], 22, v => v + '%');
+bars('b3', [['Vegetation',843,'sd'],['Water (DW)',248,'hl'],['Built up',236],['Bare',24]], 843, v => fmt(v));
+
+// ---------- map story ----------
+const canvas = document.getElementById('map'), ctx = canvas.getContext('2d');
+const SQ = 0.56;                          // vertical squash = tilted view
+const PERIODS = ['1989–98','1999–2004','2005–12','2013–18','2019–25'];
+const HA = [3412, 3073, 1885, 2006, 2677];
+const PER = [0, 0, 1, 2, 3, 4, 4];         // period shown at each step
+const PAL = [[79,179,255],[196,163,104],[138,168,118],[236,229,214],[214,190,140],[122,160,196]];
+// codes: 0 water, 1 dry bed, 2 vegetation, 3 built ground, 4 bare, 5 water by DW
+let W, H, N, idx, A, B, blds = [], labels = [], off, octx, img, ready = false;
+let cw = 0, ch = 0, dpr = 1, lastP = -1, raf = 0;
+
+function code(k, i) {
+  if (k <= 5) return (A[i] >> PER[k]) & 1 ? 0 : 1;
+  if ((A[i] >> 5) === 1) return [1, 3, 4, 2, 5][B[i] & 7] ?? 1;
+  return (A[i] >> 4) & 1 ? 0 : 1;
+}
+const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const ease = t => t * t * (3 - 2 * t);
+
+function progress() {
+  const st = document.querySelector('.steps');
+  const p = -st.getBoundingClientRect().top / innerHeight;
+  return Math.max(0, Math.min(6, p));
+}
+
+function paintPixels(p) {
+  const a = Math.min(5, Math.floor(p)), f = ease(clamp((p - a - 0.3) / 0.5)), b = a + 1;
+  const d = img.data;
+  for (let i = 0; i < N; i++) {
+    const ca = code(a, i), cb = code(b, i);
+    let c0 = PAL[ca], t = 0;
+    if (ca !== cb) {
+      const dry = (B[i] >> 3) / 31;
+      const delay = ca === 0 ? dry * 0.6 : cb === 0 ? (1 - dry) * 0.6 : 0.3;
+      t = clamp((f - delay) / 0.4);
+    }
+    const c1 = PAL[cb], o = idx[i] * 4;
+    d[o] = c0[0] + (c1[0] - c0[0]) * t;
+    d[o + 1] = c0[1] + (c1[1] - c0[1]) * t;
+    d[o + 2] = c0[2] + (c1[2] - c0[2]) * t;
+    d[o + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+}
+
+function layout() {
+  const mob = innerWidth < 800;
+  const availW = cw - 32, availH = (mob ? ch * 0.55 : ch - 100);
+  let s = Math.min(availW / W, availH / (H * SQ + 30));
+  const mw = W * s, mh = H * SQ * s;
+  const ox = mob ? (cw - mw) / 2 : Math.max(16, cw - mw - Math.max(cw * 0.04, 16));
+  const oy = mob ? 70 + (availH - mh) / 2 : 60 + (ch - 60 - mh) / 2;
+  return { s, mw, mh, ox, oy };
+}
+
+function draw() {
+  raf = 0;
+  const p = progress();
+  hud(p);
+  if (!ready) return;
+  if (Math.abs(p - lastP) < 0.0005) return;
+  lastP = p;
+  paintPixels(p);
+  const { s, mw, mh, ox, oy } = layout();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+  // study-area ground
+  ctx.fillStyle = '#0d2f4f'; ctx.fillRect(ox, oy, mw, mh);
+  ctx.strokeStyle = 'rgba(226,203,155,.25)'; ctx.lineWidth = 1; ctx.strokeRect(ox + .5, oy + .5, mw - 1, mh - 1);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(off, ox, oy, mw, mh);
+  // buildings on built-over lake bed
+  const g = ease(clamp(p - 5));
+  if (g > 0) {
+    const k = Math.max(s, 0.38), w = Math.max(1.6, 4.2 * s), dd = w * SQ;
+    for (const [bx, by, n, del] of blds) {
+      const hb = clamp((g - del * 0.5) / 0.5);
+      if (!hb) continue;
+      const x = ox + bx * s - w / 2, y = oy + by * s * SQ;
+      const h = hb * (3 + Math.sqrt(n) * 4.2) * k;
+      ctx.fillStyle = '#b8955a'; ctx.fillRect(x, y - h, w, h);
+      ctx.fillStyle = '#8c6f3f'; ctx.fillRect(x + w * .62, y - h, w * .38, h);
+      ctx.fillStyle = '#f6f3ec'; ctx.fillRect(x, y - h - dd, w, dd);
+    }
+  }
+  // place labels
+  ctx.font = '600 13px Inter, sans-serif'; ctx.textBaseline = 'middle';
+  for (const [name, c, r] of labels) {
+    const x = ox + c * s, y = oy + r * s * SQ, tw = ctx.measureText(name).width, L = x + 17 + tw > cw - 8;
+    const tx = L ? x - 17 - tw : x + 17, lx = L ? x - 14 : x + 14;
+    ctx.strokeStyle = 'rgba(246,243,236,.7)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(lx, y - 14); ctx.stroke();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(6,26,46,.85)'; ctx.strokeText(name, tx, y - 15);
+    ctx.lineWidth = 1; ctx.fillStyle = '#f6f3ec'; ctx.fillText(name, tx, y - 15);
+  }
+  // scale bar: 5 km
+  const sb = 5000 / 30 * s, sx = ox + 10, sy = oy + mh - 14;
+  ctx.fillStyle = '#e2cb9b'; ctx.fillRect(sx, sy, sb, 3);
+  ctx.font = '500 13px Inter, sans-serif'; ctx.fillText('5 km', sx + sb + 8, sy + 1);
+}
+
+let lastStep = -1;
+function hud(p) {
+  const k = Math.round(p);
+  if (k === lastStep) return;
+  lastStep = k;
+  const per = document.getElementById('per'), ha = document.getElementById('ha'), l = document.getElementById('hudl');
+  steps.forEach((s, i) => s.classList.toggle('act', i === k));
+  if (k >= 6) { per.textContent = 'Lost lake bed, now'; tweenHa(236); l.textContent = 'built up (outside Hoskote)'; }
+  else { per.textContent = PERIODS[PER[k]]; tweenHa(HA[PER[k]]); l.textContent = 'of lake bed'; }
+  per.classList.remove('flip'); void per.offsetWidth; per.classList.add('flip');
+}
+
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  cw = canvas.clientWidth; ch = canvas.clientHeight;
+  canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+  lastP = -1; schedule();
+}
+function schedule() { if (!raf) raf = requestAnimationFrame(draw); }
+
+async function load() {
+  const msg = document.getElementById('load');
+  try {
+    const res = await fetch('lakes.json');
+    const reader = res.body.getReader(); const parts = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value); got += value.length;
+      msg.textContent = `Loading lake pixels… ${Math.round(got / 1024)} KB`;
+    }
+    const all = new Uint8Array(got); let o = 0;
+    for (const v of parts) { all.set(v, o); o += v.length; }
+    const data = JSON.parse(new TextDecoder().decode(all));
+    W = data.w; H = data.h; N = data.n;
+    const bin = Uint8Array.from(atob(data.b64), c => c.charCodeAt(0));
+    idx = new Uint32Array(N); A = new Uint8Array(N); B = new Uint8Array(N);
+    let pos = 0, prev = -1;
+    for (let i = 0; i < N; i++) {
+      let v = 0, sh = 0, by;
+      do { by = bin[pos++]; v += (by & 127) * 2 ** sh; sh += 7; } while (by & 128);
+      prev += v; idx[i] = prev; A[i] = bin[pos++]; B[i] = bin[pos++];
+    }
+    blds = data.buildings.map(([x, y, n]) => [x, y, n, ((x * 928371 + y * 1237) % 1000) / 1000]).sort((a, b) => a[1] - b[1]);
+    labels = data.labels;
+    off = document.createElement('canvas'); off.width = W; off.height = H;
+    octx = off.getContext('2d'); img = octx.createImageData(W, H);
+    ready = true; msg.remove(); resize();
+  } catch (e) {
+    msg.textContent = 'The lake data could not load. Open this page from a web server (it reads lakes.json).';
+  }
+}
+
+// ---------- text motion ----------
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const steps = [...document.querySelectorAll('.step')];
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+document.querySelectorAll('h1, h2').forEach(h => {
+  h.innerHTML = h.textContent.trim().split(/\s+/).map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(' ');
+});
+const stagger = sel => document.querySelectorAll(sel).forEach(g => [...g.children].forEach((c, i) => c.style.setProperty('--i', i)));
+stagger('.lims'); stagger('.flow'); stagger('.src'); stagger('.key');
+
+function count(el, dur = 1400) {
+  const t = el.dataset.t || (el.dataset.t = el.textContent);
+  const m = t.match(/^(\D*?)([\d,]+)(.*)$/);
+  if (!m || reduce) return;
+  const n = +m[2].replace(/,/g, ''), t0 = performance.now();
+  const tick = now => {
+    const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 3;
+    el.textContent = m[1] + Math.round(n * e).toLocaleString('en-GB') + m[3];
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+let hudVal = 3412, hudRaf = 0;
+function tweenHa(to) {
+  const el = document.getElementById('ha'), from = hudVal, t0 = performance.now();
+  cancelAnimationFrame(hudRaf);
+  if (reduce) { hudVal = to; el.textContent = to.toLocaleString('en-GB') + ' ha'; return; }
+  const tick = now => {
+    const k = Math.min(1, (now - t0) / 750), e = 1 - (1 - k) ** 3;
+    hudVal = Math.round(from + (to - from) * e);
+    el.textContent = hudVal.toLocaleString('en-GB') + ' ha';
+    if (k < 1) hudRaf = requestAnimationFrame(tick);
+  };
+  hudRaf = requestAnimationFrame(tick);
+}
+document.querySelectorAll('.figs b').forEach((b, i) => setTimeout(() => count(b), 500 + i * 150));
+
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add('in');
+  e.target.querySelectorAll('.stat b').forEach(count);
+  if (e.target.matches('.stat')) e.target.querySelectorAll('b').forEach(count);
+  io.unobserve(e.target);
+}), { threshold: 0.2 });
+document.querySelectorAll('.band h2, .bars, .stat, .lims, .flow, .src').forEach(el => io.observe(el));
+document.querySelectorAll('.band h2').forEach(h => h.parentElement.classList.add('rv'));
+
+const ro = new ResizeObserver(resize); ro.observe(canvas);
+addEventListener('scroll', schedule, { passive: true });
+schedule();
+load();
+}
+</script>
+</body>
+</html>
